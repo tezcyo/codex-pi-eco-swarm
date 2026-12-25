@@ -1,0 +1,4 @@
+interface:
+  display_name: "Swarm"
+  short_description: "先澄清高成本任务，再按质量与收益调度 Codex 和 DeepSeek 协作"
+  default_prompt: "请用 $swarm 评估这项任务，必要时先确认需求，再安排分工并验收成果。"
