@@ -301,7 +301,7 @@ function Collect-Job($id){
 $a1=Collect-Job $a.id;$b1=Collect-Job $b.id
 $overlap=([datetimeoffset]$a1.started).AddSeconds($a1.seconds)-([datetimeoffset]$b1.started)
 "start ms $timeA / $timeB ; overlap $($overlap.TotalSeconds) s"
-Check overlap ($overlap.TotalSeconds -gt 0 -and $a1.status -eq 'completed' -and $b1.status -eq 'completed')
+Check overlap ($overlap.TotalSeconds -gt 0 -and $a1.status -eq 'completed' -and $b1.status -eq 'completed') "A=$($a1.status) B=$($b1.status)"
 $c=Invoke-Offline wait ($common+@('-Start'))
 Start-Sleep -Milliseconds 1000
 $stop=Invoke-Offline stop @('-Stop','-RunId',$c.id)

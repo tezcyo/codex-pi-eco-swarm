@@ -23,10 +23,30 @@ function Write-New($path,$content) {
     try { $bytes=$utf.GetBytes($content); $s.Write($bytes,0,$bytes.Length); $s.Flush($true) }
     finally { $s.Dispose() }
 }
+function Read-RunState {
+    # Read an entire snapshot without preventing an atomic rename on Windows.
+    $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+    $stream=[IO.File]::Open($statePath,[IO.FileMode]::Open,[IO.FileAccess]::Read,$share)
+    try {
+        $reader=[IO.StreamReader]::new($stream,$utf)
+        try { $snapshot=$reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $stream.Dispose() }
+    $record=ConvertFrom-Json -InputObject $snapshot -AsHashtable
+    if ($record.id -ne $RunId) { throw 'Wrong run metadata.' }
+    return $record
+}
 function Write-State($data) {
     $tmp=Join-Path $dir "$([guid]::NewGuid().ToString('N')).tmp"
     Write-New $tmp (Format-Json $data)
-    [IO.File]::Move($tmp,$statePath,$true)
+    try {
+        for ($attempt=0; ; $attempt++) {
+            try { [IO.File]::Move($tmp,$statePath,$true);break }
+            catch [IO.IOException] {
+                if ($attempt -ge 4) { throw }
+                Start-Sleep -Milliseconds 40
+            }
+        }
+    } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
 }
 function Get-Fault([string]$message) {
     if ($message -match '(?i)EPERM|EACCES|permission denied|access (is )?denied|拒绝访问') {
@@ -124,18 +144,27 @@ if ($Worker -or $Status -or $Collect -or $Stop) {
     if ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing linked run directory.' }
 }
 if ($Status -or $Collect -or $Stop) {
-    $state=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($statePath,$utf)) -AsHashtable
-    if ($state.id -ne $RunId) { throw 'Wrong run metadata.' }
+    $state=Read-RunState
     if ($state.status -in 'starting','running') {
         if ($Stop -and ![IO.File]::Exists($stopPath)) { Write-New $stopPath $RunId }
-        if (($state.workerPid -and !(Test-Live $state.workerPid $state.workerStart)) -or
-            (!$state.workerPid -and (([datetime]::UtcNow-(Get-Item -LiteralPath $statePath).LastWriteTimeUtc).TotalSeconds -gt $StartupSec))) {
-            $state.status='interrupted'
-            $state.childStillLive=Test-Live $state.childPid $state.childStart
-            $state.billing='unknown'
-        } elseif ($Stop) { $state.stopRequested=$true }
-        Format-Json $state
-        return
+        $lost=($state.workerPid -and !(Test-Live $state.workerPid $state.workerStart)) -or
+            (!$state.workerPid -and (([datetime]::UtcNow-(Get-Item -LiteralPath $statePath).LastWriteTimeUtc).TotalSeconds -gt $StartupSec))
+        if ($lost) {
+            # Completion may have been published between the first read and the PID check.
+            $state=Read-RunState
+            if ($state.status -in 'starting','running' -and (!$state.workerPid -or !(Test-Live $state.workerPid $state.workerStart))) {
+                $state.status='interrupted'
+                $state.childStillLive=Test-Live $state.childPid $state.childStart
+                $state.billing='unknown'
+                Format-Json $state
+                return
+            }
+        }
+        if ($state.status -in 'starting','running') {
+            if ($Stop) { $state.stopRequested=$true }
+            Format-Json $state
+            return
+        }
     }
     Format-Json $state
     if ($Collect) {
