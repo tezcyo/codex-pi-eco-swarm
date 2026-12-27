@@ -1,4 +1,4 @@
 interface:
   display_name: "Swarm"
-  short_description: "优先本地执行和 DeepSeek，按难度选择子模型及思考强度，节省 Codex 额度"
-  default_prompt: "请用 $swarm 评估这项任务，必要时先确认需求，再安排分工并验收成果。"
+  short_description: "协调本地工具、DeepSeek 与 Codex，兼顾交付质量、额度和工期"
+  default_prompt: "请用 $swarm 评估任务成本与依赖，按需确认需求，安排并行分工并验收交付。"

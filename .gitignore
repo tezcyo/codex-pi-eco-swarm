@@ -4,3 +4,8 @@
 .env.*
 Thumbs.db
 .DS_Store
+*.bak
+*.preserved
+*.receipt.json
+.swarm.lock
+/swarm.zip
