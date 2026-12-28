@@ -3,7 +3,7 @@ param([string]$Root=(Join-Path (Split-Path $PSScriptRoot -Parent) 'swarm'),[swit
 $ErrorActionPreference='Stop'
 $pw=(Get-Process -Id $PID).Path
 $pi="$Root/scripts/pi.ps1";$review="$Root/scripts/review.ps1";$exp="$Root/scripts/experience.ps1"
-foreach($f in $review,$pi,$exp){
+foreach($f in $review,$pi,$exp,"$Root/scripts/find.ps1"){
  $err=$null;[void][System.Management.Automation.Language.Parser]::ParseFile($f,[ref]$null,[ref]$err)
  if($err){throw "$f $($err.Message)"}
 }
@@ -37,6 +37,19 @@ function Submit($case,$want,$tasks,$params=@{},$phase='Plan',$receipts=@()) {
  Check $case ($obj -and $rc -eq $want -and $obj.checksPassed -eq ($want -eq 0) -and $obj.deliveryAccepted -eq ($phase -eq 'Final' -and $want -eq 0)) "want=$want got=$rc $x"
 }
 try{
+# Discovery checks stay offline even on machines with a working npm installation.
+$find="$Root/scripts/find.ps1"
+try {
+ $env:PATH=''
+ Check FindLocal ((& $find -Query 'react' | ConvertFrom-Json).route -eq 'local')
+ Check FindOffline ((& $find -Gap -Offline -Complex | ConvertFrom-Json).route -eq 'local')
+ $guide=& $find -Gap -Complex | ConvertFrom-Json
+ Check FindGuide ($guide.route -eq 'guide' -and $guide.reason -eq 'references/find-skills.md' -and (Test-Path -LiteralPath "$Root/$($guide.reason)"))
+ Check FindBadQuery ((& $find -Gap -Query '--help' | ConvertFrom-Json).route -eq 'stop')
+ Check FindBadOwner ((& $find -Gap -Query 'react' -Owner 'org/repo' | ConvertFrom-Json).route -eq 'stop')
+ $missing=& $find -Gap -Query 'react' | ConvertFrom-Json
+ Check FindNoNode ($missing.route -eq 'web' -and $missing.reason -eq 'node-missing')
+} finally { $env:PATH=$oldPath }
 $large=@{level='L3'}
 $why=@{level='L3';zeroReview='本地工具已完成可自动验证的小项';splitReview='只余不可分的接口决策需主控处理'}
 Submit A01 0 (Task) $large

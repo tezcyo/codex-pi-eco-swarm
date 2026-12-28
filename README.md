@@ -39,7 +39,11 @@
 ```mermaid
 flowchart TD
     U["用户任务与验收要求"] --> C["主 Codex · SKILL.md"]
-    C --> S["按工作类型、依赖与风险分工"]
+    C --> T{"本地能力是否满足？"}
+    T -->|满足| S["按工作类型、依赖与风险分工"]
+    T -->|缺少 Skill 且允许联网| Q["find.ps1 · 查找并核实候选"]
+    Q --> S
+    T -->|其他情况| S
     H["experience.ps1 · 读取同类实绩"] -.-> S
     S --> P["review.ps1 · Plan"]
     P --> L["本地工具和批处理"]
@@ -61,6 +65,7 @@ flowchart TD
 | 组件 | 实现方式 |
 |---|---|
 | [SKILL.md](swarm/SKILL.md) | 定义启用条件、任务分级、权限边界与主控职责，按阶段读取参考规则 |
+| [find.ps1](swarm/scripts/find.ps1) | 本地优先，普通检索调用 Skills CLI，复杂检索按需读取 [find-skills](swarm/references/find-skills.md) |
 | [scheduling.md](swarm/references/scheduling.md) | 按可验证性拆分任务，估计首过率、委托收益、关键路径和并发规模 |
 | [pi.ps1](swarm/scripts/pi.ps1) | 通过标准输入传递任务，解析 Pi JSON 事件，支持同步调用及 Start、Status、Collect、Stop，输出脱敏回执 |
 | [review.ps1](swarm/scripts/review.ps1) | 读取结构化计划，按任务 ID 和调用 ID 核对计划、实际执行、接管与验收证据 |
@@ -101,6 +106,12 @@ A、B 例外还需要可靠验证、可回滚、返工便宜和不拖慢关键�
 - `references/performance.json` 保存统计，上限 64 KiB。
 - 两份文件分别保留一份滚动备份，达到约 80% 时开始精简。安装包使用空白模板。
 
+### 4. 只在能力不足时查找 Skill
+
+主控先检查本地工具、Skill 和 MCP。缺少 Skill 且允许联网时，用脱敏关键词调用 Skills CLI 1.12.2，需要 Node.js 22.20.0+ 和 npm。复杂查询才读取随包提供的 [Vercel 检索指南](swarm/references/find-skills.md)，原始版本和 MIT 许可见该文件。
+
+脚本最多返回 5 个候选，标明部分匹配。查无结果、CLI 不可用或 20 秒超时，主控可改用网页检索。禁网时仅使用本地能力。候选仍需核实来源、权限和实际收益，搜索本身不会安装候选。
+
 ## 成本、隐私与限制
 
 - Pi 在本机启动，真实推理会把必要输入发送给配置的服务商，可能产生费用。处理敏感资料时，可以明确要求“本次只使用本地工具，不调用 Pi，不外发资料”。
@@ -123,4 +134,4 @@ pwsh -NoProfile -File ./tests/Regression.ps1
 pwsh -NoProfile -File ./tests/Package.ps1
 ```
 
-当前完整套件覆盖 169 项检查，包括分配门槛、回执冲突、失败接管、验收终态、统计恢复、并发与取消。它不验证真实服务商计费、模型质量或所有宿主环境。更多参数和操作示例见[安装与使用](安装与使用.md)。
+当前完整套件覆盖 175 项检查，包括离线检索分流、分配门槛、回执冲突、失败接管、验收终态、统计恢复、并发与取消。它不验证真实服务商计费、模型质量或所有宿主环境。更多参数和操作示例见[安装与使用](安装与使用.md)。

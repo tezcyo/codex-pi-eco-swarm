@@ -9,7 +9,7 @@ try {
  $zip="$dir/candidate.zip"
  $z=[IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
  try {
-  foreach($file in 'SKILL.md','agents/openai.yaml','scripts/pi.ps1','scripts/review.ps1','scripts/experience.ps1','references/scheduling.md','references/execution.md','references/maintenance.md'){
+  foreach($file in 'SKILL.md','agents/openai.yaml','scripts/find.ps1','references/find-skills.md','scripts/pi.ps1','scripts/review.ps1','scripts/experience.ps1','references/scheduling.md','references/execution.md','references/maintenance.md'){
    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z,(Join-Path $Source "swarm/$file"),"swarm/$file")
   }
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z,(Join-Path $Source '安装与使用.md'),'安装与使用.md')
